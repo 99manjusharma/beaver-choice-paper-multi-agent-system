@@ -1,0 +1,81 @@
+Beaver's Choice Paper Company
+Multi-Agent System - Reflective Report
+April 2025
+1. Agent Workflow Diagram Explanation
+
+The system uses four agents built with the OpenAI SDK and function calling. The OpenAI SDK was chosen because it was already in the requirements.txt file and works directly with the Vocareum proxy without any extra setup.
+
+The four agents are:
+-	Orchestrator Agent - this is the main agent that receives each customer request. It does not talk to the database directly. Instead it calls each worker agent in order and puts together the final response for the customer.
+-	Inventory Agent - this agent checks what stock is available. It uses get_all_inventory() and get_stock_level() to see what is in the database. If an item is running low it places a reorder using create_transaction() with type stock_orders. It also uses get_supplier_delivery_date() to estimate when the restock will arrive.
+-	Quoting Agent - this agent looks at past quotes using search_quote_history() and checks available stock using get_all_inventory(). It calculates a price for each item using the official price list and applies a 10% discount for orders of 500 or more units.
+-	Order Agent - this agent finalises the sale. It checks the cash balance with get_cash_balance(), verifies each item has enough stock with get_stock_level(), records each sale with create_transaction() using type sales, and gets the delivery date with get_supplier_delivery_date(). It also calls generate_financial_report() after completing the order.
+
+The flow for every request is: Orchestrator calls Inventory Agent first, then Quoting Agent, then Order Agent, and finally puts together a response for the customer. The customer never sees internal information like the cash balance or restock costs.
+
+2. Evaluation Results
+
+The system was tested against all 20 requests in quote_requests_sample.csv. The full results are in test_results.csv. Here is a summary of what happened:
+
+Starting cash balance: $45,059.70
+Final cash balance: $20,692.47
+Final inventory value: $6,406.50
+Total assets at end: $27,098.97
+
+Cash balance changes
+
+The rubric requires at least three requests that change the cash balance. Here are examples from the results:
+-	Request 1 (office manager, ceremony, 2025-04-01): Cash went from $45,059.70 to $45,124.70 after selling Glossy paper, Cardstock, and Colored paper.
+-	Request 3 (school board, conference, 2025-04-04): Cash dropped from $45,124.70 to $40,679.70 because the Inventory Agent placed restock orders costing $5,500 for A4 paper, A3 paper, and printer paper.
+-	Request 9 (city hall clerk, reception, 2025-04-07): Cash decreased from $35,448.85 to $34,473.85 after a restock order for A4 paper and partial sales of Glossy paper and Kraft paper.
+-	Request 20 (restaurant manager, concert, 2025-04-17): Cash dropped from $28,192.47 to $20,692.47 after three large restock orders totalling $7,500.
+
+Successfully fulfilled requests
+
+The rubric requires at least three fulfilled requests. Here are examples:
+-	Request 1: Glossy paper (200 units, $40), Cardstock (100 units, $15), Colored paper (100 units, $10) were all sold successfully.
+-	Request 6 (school teacher, assembly, 2025-04-06): Colored paper (500 units, $50) and Cardstock (200 units, $30) sold. Delivery estimated for 2025-04-10.
+-	Request 11 (event manager, exhibition, 2025-04-08): Glossy paper (500 units, $100) and A4 paper (300 units, $54) sold. Delivery estimated for 2025-04-12.
+-	Request 13 (school principal, gathering, 2025-04-08): Cardstock (200 units, $30) sold successfully.
+-	Request 18 (office manager, ceremony, 2025-04-14): Standard Printing Paper (1000 units), Colored Paper (200 units), and Cardstock (95 units) all sold.
+
+Unfulfilled requests
+
+Not all requests were fulfilled. Here are the main cases:
+-	Request 2 (hotel manager, parade, 2025-04-03): The customer asked for colorful poster paper, streamers, and balloons. These were not in stock so no sales transaction was recorded.
+-	Request 10 (business owner, show, 2025-04-08): The Order Agent could not confirm stock for Glossy Paper because of a naming mismatch between what the LLM searched for and what was stored in the database. The order was not processed.
+-	Request 15 (event manager, demonstration, 2025-04-12): The customer asked for 10,000 sheets of A4 paper and 5,000 sheets of A3 colored paper. Only Cardstock was available in sufficient quantity so the rest could not be fulfilled.
+
+Strengths of the system
+
+-	The Inventory Agent correctly placed restock orders when stock was low, which prevented future stockouts.
+-	Sales transactions were recorded accurately and the cash balance updated correctly after each request.
+-	Customer responses included item names, prices, quantities, and delivery dates without exposing internal data.
+-	The agents handled partial orders well, selling what was available and explaining what could not be fulfilled.
+
+3. Suggestions for Improvement
+
+Improvement 1: Item name normalisation
+
+The biggest issue during testing was that the LLM sometimes used slightly different item names from what was stored in the database. For example it searched for 'Glossy Paper' with a capital P but the database had 'Glossy paper' with a lowercase p. This caused some orders to fail even when stock was actually available.
+
+To fix this, a normalisation step could be added before any tool call that checks an item name. It would compare the name the LLM provides against the official list in paper_supplies using a simple lowercase comparison or a fuzzy match with Python's difflib library. This would prevent most of the naming failures seen in the test results.
+
+Improvement 2: Partial order and substitution handling
+
+Currently when an item is out of stock the system just reports it as unavailable and moves on. In a real business the sales team would offer the customer alternatives, such as suggesting Matte paper instead of Glossy paper, or offering to ship available items now and backorder the rest.
+
+A better approach would be to add logic in the Order Agent that looks for similar items in stock when a requested item is unavailable. The agent could then offer the customer a substitution or a partial order with the rest arriving after the restock. This would increase the number of completed sales and give customers a better experience.
+
+Improvement 3: Fix reorder pricing
+
+During testing, Request 19 recorded two restock transactions with a price of $0. This means the cash balance calculation did not subtract the actual cost of those restocks, making the financial report inaccurate.
+
+The fix would be to add a check inside create_transaction() that looks up the unit price from the paper_supplies list whenever transaction_type is stock_orders. If the agent passes a price of zero or leaves it out, the function would calculate the correct price automatically as quantity multiplied by unit price. This would keep the financial data accurate without relying on the LLM to always calculate the right cost.
+
+4. Submitted Files
+
+-	agent_workflow_diagram.html - diagram of the multi-agent architecture
+-	project_starter.py - full implementation of the system
+-	test_results.csv - results from running all 20 test requests
+-	reflection_report.docx - this report

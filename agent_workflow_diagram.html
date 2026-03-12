@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beaver's Choice Paper Co. — Multi-Agent Workflow</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg:        #0e1117;
+    --surface:   #161b27;
+    --border:    #252d3d;
+    --accent1:   #f0a500;   /* amber  - orchestrator */
+    --accent2:   #3b9eff;   /* blue   – inventory   */
+    --accent3:   #22d3a5;   /* teal   – quoting     */
+    --accent4:   #e05cff;   /* violet – ordering    */
+    --text:      #e8eaf0;
+    --muted:     #6b7793;
+    --connector: #2e3a52;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    padding: 40px 24px 60px;
+  }
+
+  /* - Header - */
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+  header .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent1);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(22px, 4vw, 36px);
+    font-weight: 900;
+    color: #fff;
+    line-height: 1.15;
+  }
+  header p {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 10px;
+    font-weight: 300;
+  }
+
+  /* - Main canvas - */
+  .canvas {
+    max-width: 1100px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  /* - Customer row - */
+  .row-customer {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+
+  /* - Orchestrator row - */
+  .row-orch {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+
+  /* - Workers row - */
+  .row-workers {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  /* - Tools row - */
+  .row-tools {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  /* - Generic box - */
+  .box {
+    border-radius: 14px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    padding: 18px 22px;
+    position: relative;
+  }
+  .box .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 20px;
+    margin-bottom: 8px;
+    display: inline-block;
+  }
+  .box h3 {
+    font-size: 14px;
+    font-weight: 500;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+  .box p {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  /* - Customer box - */
+  .customer-box {
+    width: 260px;
+    text-align: center;
+    border-color: #3a4255;
+    background: #12161f;
+  }
+  .customer-box .badge { background: #1e2535; color: #7a8aaa; }
+  .customer-box .icon { font-size: 28px; margin-bottom: 8px; }
+
+  /* - Orchestrator - */
+  .orch-box {
+    width: 340px;
+    text-align: center;
+    border-color: var(--accent1);
+    background: #1a1508;
+    box-shadow: 0 0 28px rgba(240,165,0,0.12);
+  }
+  .orch-box .badge { background: rgba(240,165,0,0.15); color: var(--accent1); }
+  .orch-box h3 { color: var(--accent1); font-size: 16px; }
+
+  /* - Worker boxes - */
+  .worker-box {
+    width: 240px;
+    flex-shrink: 0;
+  }
+  .worker-inv  { border-color: var(--accent2); box-shadow: 0 0 20px rgba(59,158,255,0.08); }
+  .worker-quote{ border-color: var(--accent3); box-shadow: 0 0 20px rgba(34,211,165,0.08); }
+  .worker-order{ border-color: var(--accent4); box-shadow: 0 0 20px rgba(224,92,255,0.08); }
+  .worker-inv   .badge { background: rgba(59,158,255,0.12);  color: var(--accent2); }
+  .worker-quote .badge { background: rgba(34,211,165,0.12);  color: var(--accent3); }
+  .worker-order .badge { background: rgba(224,92,255,0.12);  color: var(--accent4); }
+  .worker-inv   h3 { color: var(--accent2); }
+  .worker-quote h3 { color: var(--accent3); }
+  .worker-order h3 { color: var(--accent4); }
+
+  /* - Tool boxes - */
+  .tool-box {
+    width: 200px;
+    flex-shrink: 0;
+    border-style: dashed;
+    padding: 14px 16px;
+  }
+  .tool-inv   { border-color: rgba(59,158,255,0.4);  }
+  .tool-quote { border-color: rgba(34,211,165,0.4);  }
+  .tool-order { border-color: rgba(224,92,255,0.4);  }
+
+  .tool-box h4 {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+  .tool-inv   h4 { color: var(--accent2); }
+  .tool-quote h4 { color: var(--accent3); }
+  .tool-order h4 { color: var(--accent4); }
+  .tool-box ul {
+    list-style: none;
+    padding: 0;
+  }
+  .tool-box ul li {
+    font-size: 10.5px;
+    color: var(--muted);
+    padding: 2px 0;
+    padding-left: 12px;
+    position: relative;
+    line-height: 1.4;
+  }
+  .tool-box ul li::before {
+    content: '-';
+    position: absolute;
+    left: 0;
+    font-size: 9px;
+    top: 3px;
+  }
+  .tool-inv   ul li::before { color: var(--accent2); }
+  .tool-quote ul li::before { color: var(--accent3); }
+  .tool-order ul li::before { color: var(--accent4); }
+
+  /* - SVG arrows - */
+  .arrows-svg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  /* - Vertical connectors (CSS) - */
+  .v-connector {
+    display: flex;
+    justify-content: center;
+    margin: 0 auto 0;
+  }
+  .v-line {
+    width: 2px;
+    height: 22px;
+    background: linear-gradient(to bottom, var(--c1), var(--c2));
+    position: relative;
+  }
+  .v-line::after {
+    content: '';
+    position: absolute;
+    bottom: -5px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid var(--c2);
+  }
+  .h-bus {
+    height: 2px;
+    background: var(--connector);
+    margin: 0 auto;
+    position: relative;
+  }
+
+  /* - Legend - */
+  .legend {
+    margin-top: 44px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    justify-content: center;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+  .legend-dash {
+    width: 18px; height: 2px;
+    border-top: 2px dashed;
+  }
+
+  /* - Flow label - */
+  .flow-section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9.5px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: center;
+    margin: 4px 0;
+  }
+
+  /* - DB badge - */
+  .db-box {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+  }
+  .db-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #131822;
+    border: 1.5px solid #2a3550;
+    border-radius: 50px;
+    padding: 10px 22px;
+    font-size: 12px;
+    color: #7a8aaa;
+  }
+  .db-pill span { font-size: 18px; }
+
+  /* - Arrow paths for workers-tools - */
+  .worker-tool-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .wt-line {
+    width: 2px;
+    height: 16px;
+    margin: 0 auto;
+  }
+  .wt-inv   { background: var(--accent2); }
+  .wt-quote { background: var(--accent3); }
+  .wt-order { background: var(--accent4); }
+
+  /* connector between orch and workers bus */
+  .multi-arrow {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 0;
+    height: 38px;
+    position: relative;
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  .ma-stem {
+    width: 2px;
+    height: 38px;
+    background: var(--accent1);
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: 0;
+  }
+  .ma-bus {
+    position: absolute;
+    bottom: 0;
+    left: 15%;
+    right: 15%;
+    height: 2px;
+    background: var(--connector);
+  }
+  .ma-drop {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    height: 18px;
+    transform: translateY(100%);
+  }
+  .ma-drop-inv   { left: 15%; background: var(--accent2); }
+  .ma-drop-quote { left: 50%; transform: translateX(-50%) translateY(100%); background: var(--accent3); }
+  .ma-drop-order { right: 15%; background: var(--accent4); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Architecture Diagram · Step 1</div>
+  <h1>Beaver's Choice Paper Co.<br>Multi-Agent System Workflow</h1>
+  <p>Four-agent architecture · OpenAI-compatible LLM · SQLite backend · pydantic-ai framework</p>
+</header>
+
+<div class="canvas">
+
+  <!-- CUSTOMER -->
+  <div class="row-customer">
+    <div class="box customer-box">
+      <div class="icon">🏢</div>
+      <div class="badge">Input</div>
+      <h3>Customer Request</h3>
+      <p>Natural-language inquiry with job type, event, order size &amp; delivery date from <code>quote_requests_sample.csv</code></p>
+    </div>
+  </div>
+
+  <!-- Customer - Orchestrator connector -->
+  <div class="v-connector" style="margin-bottom:0">
+    <div class="v-line" style="--c1:#3a4255;--c2:var(--accent1);height:24px;"></div>
+  </div>
+  <div class="flow-section-label">delegates task</div>
+
+  <!-- ORCHESTRATOR -->
+  <div class="row-orch" style="margin-top:4px;">
+    <div class="box orch-box">
+      <div class="badge">🎯 Orchestrator</div>
+      <h3>Customer Service Orchestrator</h3>
+      <p style="margin-top:4px;">Parses request · classifies intent · routes to worker agents · assembles final customer-facing response · enforces business rules</p>
+    </div>
+  </div>
+
+  <!-- Orchestrator - Workers fan-out -->
+  <div class="multi-arrow">
+    <div class="ma-stem"></div>
+    <div class="ma-bus"></div>
+    <div class="ma-drop ma-drop-inv"></div>
+    <div class="ma-drop ma-drop-quote"></div>
+    <div class="ma-drop ma-drop-order"></div>
+  </div>
+  <div class="flow-section-label" style="margin-top:20px;">worker agents</div>
+
+  <!-- WORKER AGENTS -->
+  <div class="row-workers" style="margin-top:8px;">
+
+    <div class="worker-tool-group">
+      <div class="box worker-box worker-inv">
+        <div class="badge">📦 Worker Agent 1</div>
+        <h3>Inventory Agent</h3>
+        <p>Checks stock levels · identifies items below reorder threshold · triggers restocking orders · reports availability</p>
+      </div>
+      <div class="wt-line wt-inv" style="height:20px;"></div>
+    </div>
+
+    <div class="worker-tool-group">
+      <div class="box worker-box worker-quote">
+        <div class="badge">💰 Worker Agent 2</div>
+        <h3>Quoting Agent</h3>
+        <p>Looks up quote history · applies bulk discounts · calculates competitive prices · generates itemised quote explanation</p>
+      </div>
+      <div class="wt-line wt-quote" style="height:20px;"></div>
+    </div>
+
+    <div class="worker-tool-group">
+      <div class="box worker-box worker-order">
+        <div class="badge">✅ Worker Agent 3</div>
+        <h3>Order Fulfilment Agent</h3>
+        <p>Validates cash balance · confirms stock · records sales transactions · estimates supplier delivery dates</p>
+      </div>
+      <div class="wt-line wt-order" style="height:20px;"></div>
+    </div>
+
+  </div>
+
+  <!-- TOOLS -->
+  <div class="flow-section-label">tools (helper functions)</div>
+  <div class="row-tools" style="margin-top:8px;">
+
+    <div class="box tool-box tool-inv">
+      <h4>Inventory Tools</h4>
+      <ul>
+        <li><code>get_all_inventory()</code> — full stock snapshot</li>
+        <li><code>get_stock_level()</code> — single item stock</li>
+        <li><code>create_transaction()</code> — record reorder</li>
+        <li><code>get_supplier_delivery_date()</code> — ETA</li>
+      </ul>
+    </div>
+
+    <div class="box tool-box tool-quote">
+      <h4>Quoting Tools</h4>
+      <ul>
+        <li><code>search_quote_history()</code> — past quotes</li>
+        <li><code>get_all_inventory()</code> — available items</li>
+        <li>Discount logic (bulk ≥ 500 units - 10 %)</li>
+        <li>Unit-price lookup from paper_supplies</li>
+      </ul>
+    </div>
+
+    <div class="box tool-box tool-order">
+      <h4>Order Tools</h4>
+      <ul>
+        <li><code>create_transaction()</code> — record sale</li>
+        <li><code>get_cash_balance()</code> — funds check</li>
+        <li><code>get_stock_level()</code> — verify stock</li>
+        <li><code>generate_financial_report()</code> — summary</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- Database -->
+  <div class="db-box">
+    <div class="db-pill">
+      <span>🗄️</span>
+      <div>
+        <div style="font-size:12px;color:#c0c8df;font-weight:500;">SQLite Database — munder_difflin.db</div>
+        <div style="font-size:10.5px;margin-top:2px;">Tables: <code>transactions</code> · <code>inventory</code> · <code>quotes</code> · <code>quote_requests</code></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /canvas -->
+
+<!-- Legend -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--accent1)"></div> Orchestrator</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div> Inventory Agent</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div> Quoting Agent</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div> Order Fulfilment Agent</div>
+  <div class="legend-item"><div class="legend-dash" style="border-color:var(--muted)"></div> Tool interface (dashed border)</div>
+  <div class="legend-item"><div style="width:18px;height:2px;background:var(--connector)"></div> Data flow bus</div>
+</div>
+
+<!-- Flow narrative -->
+<div style="max-width:760px;margin:36px auto 0;padding:20px 24px;background:#111520;border:1px solid #1e2535;border-radius:12px;">
+  <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--accent1);margin-bottom:12px;">DECISION FLOW</div>
+  <ol style="padding-left:18px;font-size:12.5px;color:#8a96b3;line-height:2;">
+    <li>Customer request arrives - <strong style="color:#fff">Orchestrator</strong> parses intent</li>
+    <li>Orchestrator calls <strong style="color:var(--accent2)">Inventory Agent</strong> - checks stock &amp; triggers reorder if below minimum</li>
+    <li>Orchestrator calls <strong style="color:var(--accent3)">Quoting Agent</strong> - searches history, calculates price with bulk discount</li>
+    <li>If customer accepts quote - Orchestrator calls <strong style="color:var(--accent4)">Order Fulfilment Agent</strong></li>
+    <li>Fulfilment Agent verifies cash &amp; stock, records <code>sales</code> transaction, returns delivery ETA</li>
+    <li>Orchestrator assembles <strong style="color:#fff">customer-facing response</strong> (no internal data exposed)</li>
+  </ol>
+</div>
+
+</body>
+</html>
